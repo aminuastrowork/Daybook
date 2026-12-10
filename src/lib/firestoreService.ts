@@ -128,6 +128,7 @@ export async function saveDailyUpdate(
     ),
     planForTomorrow: clampString(draft.planForTomorrow, VALIDATION_LIMITS.TEXT_FIELD_MAX),
     focusArea: draft.focusArea,
+    projectName: clampString(draft.projectName || '', VALIDATION_LIMITS.PROJECT_NAME_MAX),
   };
 
   try {
@@ -186,6 +187,7 @@ export async function createTimeEntry(
     date: string;
     task: string;
     category: WorkCategory;
+    projectName?: string;
     durationMinutes: number;
     startedAt?: string;
     endedAt?: string;
@@ -193,6 +195,7 @@ export async function createTimeEntry(
 ): Promise<TimeEntry> {
   const path = 'timeEntries';
   const task = clampString(input.task, VALIDATION_LIMITS.TASK_MAX) || 'Focus session';
+  const projectName = clampString(input.projectName || '', VALIDATION_LIMITS.PROJECT_NAME_MAX);
   const durationMinutes = Math.min(
     VALIDATION_LIMITS.MAX_DURATION_MINUTES,
     Math.max(VALIDATION_LIMITS.MIN_DURATION_MINUTES, Math.round(input.durationMinutes)),
@@ -206,6 +209,7 @@ export async function createTimeEntry(
       date: input.date,
       task,
       category: input.category,
+      projectName,
       durationMinutes,
       startedAt,
       endedAt,
@@ -218,6 +222,7 @@ export async function createTimeEntry(
       date: input.date,
       task,
       category: input.category,
+      projectName,
       durationMinutes,
       startedAt,
       endedAt,

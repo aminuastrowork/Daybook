@@ -10,8 +10,11 @@ import {
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// Workspace OAuth scopes (least-privilege Google Docs access)
-export const SCOPES = ['https://www.googleapis.com/auth/documents'];
+// Workspace OAuth scopes (least-privilege Google Docs + Gmail send)
+export const SCOPES = [
+  'https://www.googleapis.com/auth/documents',
+  'https://www.googleapis.com/auth/gmail.send',
+];
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);

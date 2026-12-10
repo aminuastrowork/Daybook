@@ -13,16 +13,18 @@ interface TimeTrackerPanelProps {
   selectedDate: string;
   dailyTargetHours: number;
   dayEntries: TimeEntry[];
+  knownProjects: string[];
   timerState: ActiveTimerState;
-  onStartTimer: (task: string, category: WorkCategory) => void;
+  onStartTimer: (task: string, category: WorkCategory, projectName: string) => void;
   onPauseTimer: () => void;
   onResumeTimer: () => void;
   onStopAndLogTimer: () => Promise<void>;
-  onUpdateTimerMeta: (task: string, category: WorkCategory) => void;
+  onUpdateTimerMeta: (task: string, category: WorkCategory, projectName: string) => void;
   onAddManualEntry: (input: {
     date: string;
     task: string;
     category: WorkCategory;
+    projectName: string;
     durationMinutes: number;
   }) => Promise<void>;
   onDeleteEntry: (entryId: string) => Promise<void>;
@@ -32,6 +34,7 @@ export function TimeTrackerPanel({
   selectedDate,
   dailyTargetHours,
   dayEntries,
+  knownProjects,
   timerState,
   onStartTimer,
   onPauseTimer,
@@ -45,6 +48,7 @@ export function TimeTrackerPanel({
   const [showManualForm, setShowManualForm] = useState(false);
   const [manualTask, setManualTask] = useState('');
   const [manualCategory, setManualCategory] = useState<WorkCategory>('Engineering');
+  const [manualProject, setManualProject] = useState('');
   const [manualHours, setManualHours] = useState('1');
   const [manualMinutes, setManualMinutes] = useState('0');
   const [submitting, setSubmitting] = useState(false);
@@ -88,6 +92,7 @@ export function TimeTrackerPanel({
         date: selectedDate,
         task: manualTask.trim(),
         category: manualCategory,
+        projectName: manualProject.trim(),
         durationMinutes: total,
       });
       setManualTask('');
@@ -116,36 +121,67 @@ export function TimeTrackerPanel({
   return (
     <div className="space-y-6">
       {/* Live Focus Timer Card */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6">
+      <div className="bg-[#0D1322]/95 border border-slate-800 rounded-xl p-6">
         <div className="flex items-center justify-between gap-2 mb-4">
           <div>
-            <p className="text-xs text-slate-500">Live Focus Timer</p>
-            <h3 className="text-base font-semibold text-slate-900">Track Work Session</h3>
+            <p className="text-xs text-slate-400">Live Focus Timer</p>
+            <h3 className="text-base font-semibold text-slate-50">Track Work Session</h3>
           </div>
           <div className="text-right">
-            <span className="text-2xl font-mono font-semibold tabular-nums text-slate-900">
+            <span
+              className={`text-2xl font-mono font-semibold tabular-nums ${
+                timerState.isRunning ? 'text-sky-300' : 'text-slate-50'
+              }`}
+            >
               {formatTimerHMS(elapsedMs)}
             </span>
           </div>
         </div>
 
         <div className="space-y-3">
-          <input
-            type="text"
-            maxLength={VALIDATION_LIMITS.TASK_MAX}
-            value={timerState.task}
-            onChange={(e) => onUpdateTimerMeta(e.target.value, timerState.category)}
-            placeholder="What are you working on right now?"
-            aria-label="Active timer task"
-            className="w-full px-3.5 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              maxLength={VALIDATION_LIMITS.TASK_MAX}
+              value={timerState.task}
+              onChange={(e) =>
+                onUpdateTimerMeta(e.target.value, timerState.category, timerState.projectName)
+              }
+              placeholder="What are you working on?"
+              aria-label="Active timer task"
+              className="w-full px-3.5 py-2 text-sm bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
+            />
+            <input
+              type="text"
+              list="astro-timer-projects"
+              maxLength={VALIDATION_LIMITS.PROJECT_NAME_MAX}
+              value={timerState.projectName}
+              onChange={(e) =>
+                onUpdateTimerMeta(timerState.task, timerState.category, e.target.value)
+              }
+              placeholder="Project / repo (optional)"
+              aria-label="Active timer project"
+              className="w-full px-3.5 py-2 text-sm font-mono bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
+            />
+            <datalist id="astro-timer-projects">
+              {knownProjects.map((proj) => (
+                <option key={proj} value={proj} />
+              ))}
+            </datalist>
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={timerState.category}
-              onChange={(e) => onUpdateTimerMeta(timerState.task, e.target.value as WorkCategory)}
+              onChange={(e) =>
+                onUpdateTimerMeta(
+                  timerState.task,
+                  e.target.value as WorkCategory,
+                  timerState.projectName,
+                )
+              }
               aria-label="Active timer category"
-              className="flex-1 min-w-[140px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              className="flex-1 min-w-[140px] px-3 py-2 text-sm bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
             >
               {WORK_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -158,9 +194,13 @@ export function TimeTrackerPanel({
               <button
                 type="button"
                 onClick={() =>
-                  onStartTimer(timerState.task.trim() || 'Focused engineering work', timerState.category)
+                  onStartTimer(
+                    timerState.task.trim() || 'Focused engineering work',
+                    timerState.category,
+                    timerState.projectName.trim(),
+                  )
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
                 Start Timer
@@ -171,7 +211,7 @@ export function TimeTrackerPanel({
                   <button
                     type="button"
                     onClick={onPauseTimer}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-200 bg-[#121A2E] border border-slate-700 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Pause className="w-3.5 h-3.5" />
                     Pause
@@ -180,7 +220,7 @@ export function TimeTrackerPanel({
                   <button
                     type="button"
                     onClick={onResumeTimer}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-900 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-100 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
                     Resume
@@ -191,7 +231,7 @@ export function TimeTrackerPanel({
                   type="button"
                   onClick={handleStopClick}
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                 >
                   <Square className="w-3.5 h-3.5" />
                   Stop &amp; Log
@@ -203,15 +243,15 @@ export function TimeTrackerPanel({
       </div>
 
       {/* Day Time Log Summary & Entries */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6">
+      <div className="bg-[#0D1322]/95 border border-slate-800 rounded-xl p-6">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
-            <p className="text-xs text-slate-500">Time Logged · {selectedDate}</p>
+            <p className="text-xs text-slate-400">Time Logged · {selectedDate}</p>
             <div className="flex items-baseline gap-2">
-              <span className="text-xl font-mono font-semibold tabular-nums text-slate-900">
+              <span className="text-xl font-mono font-semibold tabular-nums text-slate-50">
                 {formatDurationMinutes(totalDayMinutes)}
               </span>
-              <span className="text-xs text-slate-500 font-mono tabular-nums">
+              <span className="text-xs text-slate-400 font-mono tabular-nums">
                 / {dailyTargetHours}h target ({progressPct}%)
               </span>
             </div>
@@ -222,17 +262,17 @@ export function TimeTrackerPanel({
               setShowManualForm((prev) => !prev);
               setErrorMsg(null);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-200 bg-[#121A2E] border border-slate-700 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 text-sky-400" />
             Log Time
           </button>
         </div>
 
         {/* Daily target bar */}
-        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-5">
+        <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-5">
           <div
-            className="h-full bg-blue-600 transition-all duration-300"
+            className="h-full bg-sky-400 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -241,28 +281,48 @@ export function TimeTrackerPanel({
         {showManualForm && (
           <form
             onSubmit={handleManualSubmit}
-            className="mb-5 p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3"
+            className="mb-5 p-4 bg-[#121A2E] border border-slate-800 rounded-lg space-y-3"
           >
-            <div>
-              <label htmlFor="manual-task" className="block text-xs font-medium text-slate-600 mb-1">
-                Task / Activity
-              </label>
-              <input
-                id="manual-task"
-                type="text"
-                maxLength={VALIDATION_LIMITS.TASK_MAX}
-                value={manualTask}
-                onChange={(e) => setManualTask(e.target.value)}
-                placeholder="Code review for API gateway PR"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="manual-task" className="block text-xs font-medium text-slate-300 mb-1">
+                  Task / Activity
+                </label>
+                <input
+                  id="manual-task"
+                  type="text"
+                  maxLength={VALIDATION_LIMITS.TASK_MAX}
+                  value={manualTask}
+                  onChange={(e) => setManualTask(e.target.value)}
+                  placeholder="Code review for API gateway PR"
+                  className="w-full px-3 py-2 text-sm bg-[#0D1322] border border-slate-700 rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="manual-project"
+                  className="block text-xs font-medium text-slate-300 mb-1"
+                >
+                  Project / Repo
+                </label>
+                <input
+                  id="manual-project"
+                  type="text"
+                  list="astro-timer-projects"
+                  maxLength={VALIDATION_LIMITS.PROJECT_NAME_MAX}
+                  value={manualProject}
+                  onChange={(e) => setManualProject(e.target.value)}
+                  placeholder="astro-api"
+                  className="w-full px-3 py-2 text-sm font-mono bg-[#0D1322] border border-slate-700 rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-3 sm:col-span-1">
                 <label
                   htmlFor="manual-category"
-                  className="block text-xs font-medium text-slate-600 mb-1"
+                  className="block text-xs font-medium text-slate-300 mb-1"
                 >
                   Category
                 </label>
@@ -270,7 +330,7 @@ export function TimeTrackerPanel({
                   id="manual-category"
                   value={manualCategory}
                   onChange={(e) => setManualCategory(e.target.value as WorkCategory)}
-                  className="w-full px-2.5 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900"
+                  className="w-full px-2.5 py-2 text-sm bg-[#0D1322] border border-slate-700 rounded-lg text-slate-100"
                 >
                   {WORK_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -282,7 +342,7 @@ export function TimeTrackerPanel({
               <div>
                 <label
                   htmlFor="manual-hours"
-                  className="block text-xs font-medium text-slate-600 mb-1"
+                  className="block text-xs font-medium text-slate-300 mb-1"
                 >
                   Hours
                 </label>
@@ -293,13 +353,13 @@ export function TimeTrackerPanel({
                   max={24}
                   value={manualHours}
                   onChange={(e) => setManualHours(e.target.value)}
-                  className="w-full px-2.5 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900"
+                  className="w-full px-2.5 py-2 text-sm font-mono tabular-nums bg-[#0D1322] border border-slate-700 rounded-lg text-slate-100"
                 />
               </div>
               <div>
                 <label
                   htmlFor="manual-minutes"
-                  className="block text-xs font-medium text-slate-600 mb-1"
+                  className="block text-xs font-medium text-slate-300 mb-1"
                 >
                   Minutes
                 </label>
@@ -310,25 +370,25 @@ export function TimeTrackerPanel({
                   max={59}
                   value={manualMinutes}
                   onChange={(e) => setManualMinutes(e.target.value)}
-                  className="w-full px-2.5 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900"
+                  className="w-full px-2.5 py-2 text-sm font-mono tabular-nums bg-[#0D1322] border border-slate-700 rounded-lg text-slate-100"
                 />
               </div>
             </div>
 
-            {errorMsg && <p className="text-xs text-red-700">{errorMsg}</p>}
+            {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
 
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowManualForm(false)}
-                className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-3.5 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-60"
+                className="px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 transition-colors cursor-pointer disabled:opacity-60"
               >
                 {submitting ? 'Adding...' : 'Add Entry'}
               </button>
@@ -338,39 +398,45 @@ export function TimeTrackerPanel({
 
         {/* Time Entries Table */}
         {dayEntries.length === 0 ? (
-          <div className="py-8 text-center border-t border-slate-100">
-            <Clock className="w-5 h-5 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm text-slate-600">No time blocks logged for this date.</p>
-            <p className="text-xs text-slate-400 mt-0.5">
+          <div className="py-8 text-center border-t border-slate-800/80">
+            <Clock className="w-5 h-5 text-slate-600 mx-auto mb-2" />
+            <p className="text-sm text-slate-300">No time blocks logged for this date.</p>
+            <p className="text-xs text-slate-500 mt-0.5">
               Start the live timer above or add a manual entry.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 border-t border-slate-100">
+          <div className="divide-y divide-slate-800/80 border-t border-slate-800/80">
             {dayEntries.map((entry) => (
               <div
                 key={entry.id}
-                className="py-2.5 flex items-center justify-between gap-3 text-sm hover:bg-slate-50/70 px-1 rounded transition-colors"
+                className="py-2.5 flex items-center justify-between gap-3 text-sm hover:bg-slate-800/35 px-1.5 rounded transition-colors"
               >
                 <div className="min-w-0">
-                  <p className="text-slate-900 font-medium truncate">{entry.task}</p>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                  <p className="text-slate-100 font-medium truncate">{entry.task}</p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
                     <span
                       className="inline-block w-2 h-2 rounded-sm shrink-0"
                       style={{ backgroundColor: CATEGORY_COLORS[entry.category] }}
                       aria-hidden="true"
                     />
                     <span>{entry.category}</span>
+                    {entry.projectName && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono text-sky-300/90">{entry.projectName}</span>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-mono text-xs font-medium tabular-nums text-slate-700">
+                  <span className="font-mono text-xs font-medium tabular-nums text-slate-200">
                     {formatDurationMinutes(entry.durationMinutes)}
                   </span>
                   <button
                     type="button"
                     onClick={() => onDeleteEntry(entry.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded transition-colors cursor-pointer"
+                    className="p-1.5 text-slate-500 hover:text-rose-400 rounded transition-colors cursor-pointer"
                     title="Delete time entry"
                     aria-label={`Delete ${entry.task}`}
                   >

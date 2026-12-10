@@ -18,18 +18,23 @@ interface TextSegment {
   bold?: boolean;
 }
 
-export async function exportWeeklyReportToGoogleDocs(
+export async function exportTechnicalReportToGoogleDocs(
   accessToken: string,
   payload: {
+    mode: 'daily' | 'weekly';
     authorName: string;
     authorEmail: string;
-    weekStart: string;
-    weekEnd: string;
+    rangeStart: string;
+    rangeEnd: string;
+    projectLabel?: string;
     updates: DailyUpdate[];
     timeEntries: TimeEntry[];
   },
 ): Promise<GoogleDocExportResult> {
-  const title = `Weekly Technical Update (${formatShortDate(payload.weekStart)} – ${formatShortDate(payload.weekEnd)})`;
+  const title =
+    payload.mode === 'daily'
+      ? `Daily Technical Update (${formatDisplayDate(payload.rangeStart)})`
+      : `Weekly Technical Update (${formatShortDate(payload.rangeStart)} – ${formatShortDate(payload.rangeEnd)})`;
 
   // Step 1: Create the Google Doc
   const createRes = await fetch('https://docs.googleapis.com/v1/documents', {
@@ -55,14 +60,15 @@ export async function exportWeeklyReportToGoogleDocs(
   const blockerCount = sortedUpdates.filter(
     (u) => u.blockerStatus === 'blocked' || u.blockerStatus === 'monitoring',
   ).length;
+  const projectNote = payload.projectLabel ? `  ·  Project: ${payload.projectLabel}` : '';
 
   const segments: TextSegment[] = [
     { text: `${title}\n`, namedStyle: 'TITLE' },
     {
-      text: `Author: ${payload.authorName} (${payload.authorEmail})  ·  Range: ${payload.weekStart} to ${payload.weekEnd}\n\n`,
+      text: `AstroDaylogBook  ·  Author: ${payload.authorName} (${payload.authorEmail})  ·  Range: ${payload.rangeStart} to ${payload.rangeEnd}${projectNote}\n\n`,
       namedStyle: 'SUBTITLE',
     },
-    { text: 'Weekly Summary\n', namedStyle: 'HEADING_1' },
+    { text: 'Summary\n', namedStyle: 'HEADING_1' },
     {
       text: `• Total Time Logged: ${formatDurationMinutes(totalMinutes)} (${(totalMinutes / 60).toFixed(1)} hrs)\n`,
       namedStyle: 'NORMAL_TEXT',
@@ -76,6 +82,25 @@ export async function exportWeeklyReportToGoogleDocs(
       namedStyle: 'NORMAL_TEXT',
     },
   ];
+
+  // Project Breakdown
+  const minutesByProject = new Map<string, number>();
+  for (const entry of payload.timeEntries) {
+    const proj = (entry.projectName || '').trim() || 'Untagged';
+    minutesByProject.set(proj, (minutesByProject.get(proj) || 0) + entry.durationMinutes);
+  }
+  const activeProjects = Array.from(minutesByProject.entries()).sort((a, b) => b[1] - a[1]);
+  if (activeProjects.length > 0 && !(activeProjects.length === 1 && activeProjects[0][0] === 'Untagged')) {
+    segments.push({ text: 'Time Allocation by Project / Repository\n', namedStyle: 'HEADING_2' });
+    for (const [proj, mins] of activeProjects) {
+      const pct = totalMinutes > 0 ? Math.round((mins / totalMinutes) * 100) : 0;
+      segments.push({
+        text: `• ${proj}: ${formatDurationMinutes(mins)} (${pct}%)\n`,
+        namedStyle: 'NORMAL_TEXT',
+      });
+    }
+    segments.push({ text: '\n', namedStyle: 'NORMAL_TEXT' });
+  }
 
   // Category Breakdown
   const minutesByCategory = new Map<WorkCategory, number>();
@@ -105,11 +130,11 @@ export async function exportWeeklyReportToGoogleDocs(
   }
 
   // Daily Technical Updates
-  segments.push({ text: 'Daily Technical Updates\n', namedStyle: 'HEADING_1' });
+  segments.push({ text: 'Technical Updates\n', namedStyle: 'HEADING_1' });
 
   if (sortedUpdates.length === 0) {
     segments.push({
-      text: 'No daily technical updates were recorded during this week.\n\n',
+      text: 'No daily technical updates were recorded during this period.\n\n',
       namedStyle: 'NORMAL_TEXT',
     });
   } else {
@@ -117,9 +142,10 @@ export async function exportWeeklyReportToGoogleDocs(
       const dayMinutes = payload.timeEntries
         .filter((e) => e.date === update.date)
         .reduce((acc, e) => acc + e.durationMinutes, 0);
+      const projPart = update.projectName?.trim() ? `${update.projectName.trim()} · ` : '';
 
       segments.push({
-        text: `${formatDisplayDate(update.date)} — ${update.focusArea} (${formatDurationMinutes(dayMinutes)})\n`,
+        text: `${formatDisplayDate(update.date)} — ${projPart}${update.focusArea} (${formatDurationMinutes(dayMinutes)})\n`,
         namedStyle: 'HEADING_2',
       });
 
@@ -149,8 +175,9 @@ export async function exportWeeklyReportToGoogleDocs(
   if (sortedEntries.length > 0) {
     segments.push({ text: 'Time Log Entries\n', namedStyle: 'HEADING_1' });
     for (const entry of sortedEntries) {
+      const projPart = entry.projectName?.trim() ? `[${entry.projectName.trim()}] ` : '';
       segments.push({
-        text: `• [${entry.date}] ${entry.task} — ${entry.category} (${formatDurationMinutes(entry.durationMinutes)})\n`,
+        text: `• [${entry.date}] ${projPart}${entry.task} — ${entry.category} (${formatDurationMinutes(entry.durationMinutes)})\n`,
         namedStyle: 'NORMAL_TEXT',
       });
     }

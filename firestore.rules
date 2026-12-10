@@ -108,6 +108,7 @@ service cloud.firestore {
           'suggestionsOrDiscoveries',
           'planForTomorrow',
           'focusArea',
+          'projectName',
           'createdAt',
           'updatedAt'
         ])
@@ -121,6 +122,7 @@ service cloud.firestore {
         && data.suggestionsOrDiscoveries is string && data.suggestionsOrDiscoveries.size() <= 5000
         && data.planForTomorrow is string && data.planForTomorrow.size() <= 5000
         && isValidCategory(data.focusArea)
+        && (!('projectName' in data) || (data.projectName is string && data.projectName.size() <= 100))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -145,6 +147,7 @@ service cloud.firestore {
           'durationMinutes',
           'startedAt',
           'endedAt',
+          'projectName',
           'createdAt',
           'updatedAt'
         ])
@@ -156,6 +159,7 @@ service cloud.firestore {
         && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1440
         && data.startedAt is string && data.startedAt.size() <= 40
         && data.endedAt is string && data.endedAt.size() <= 40
+        && (!('projectName' in data) || (data.projectName is string && data.projectName.size() <= 100))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -253,6 +257,7 @@ service cloud.firestore {
           'suggestionsOrDiscoveries',
           'planForTomorrow',
           'focusArea',
+          'projectName',
           'updatedAt'
         ]);
       allow delete: if isValidId(updateId)
@@ -285,6 +290,7 @@ service cloud.firestore {
           'durationMinutes',
           'startedAt',
           'endedAt',
+          'projectName',
           'updatedAt'
         ]);
       allow delete: if isValidId(entryId)

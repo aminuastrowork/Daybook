@@ -32,6 +32,7 @@ export interface DailyUpdate {
   suggestionsOrDiscoveries: string;
   planForTomorrow: string;
   focusArea: WorkCategory;
+  projectName?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -45,6 +46,7 @@ export interface DailyUpdateDraft {
   suggestionsOrDiscoveries: string;
   planForTomorrow: string;
   focusArea: WorkCategory;
+  projectName: string;
 }
 
 export interface TimeEntry {
@@ -53,6 +55,7 @@ export interface TimeEntry {
   date: string; // YYYY-MM-DD
   task: string;
   category: WorkCategory;
+  projectName?: string;
   durationMinutes: number;
   startedAt: string;
   endedAt: string;
@@ -76,6 +79,7 @@ export interface ExportedReport {
 export interface ActiveTimerState {
   task: string;
   category: WorkCategory;
+  projectName: string;
   startedAtMs: number;
   accumulatedMs: number;
   isRunning: boolean;

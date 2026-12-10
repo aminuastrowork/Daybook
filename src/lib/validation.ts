@@ -9,6 +9,7 @@ export const VALIDATION_LIMITS = {
   EMAIL_MAX: 254,
   TEXT_FIELD_MAX: 5000,
   TASK_MAX: 200,
+  PROJECT_NAME_MAX: 100,
   TITLE_MAX: 200,
   TIMESTAMP_STR_MAX: 40,
   MIN_DURATION_MINUTES: 1,
@@ -31,13 +32,13 @@ export const WORK_CATEGORIES: WorkCategory[] = [
 ];
 
 export const CATEGORY_COLORS: Record<WorkCategory, string> = {
-  Engineering: '#2563EB',
-  Architecture: '#0F766E',
-  Debugging: '#D97706',
-  'Code Review': '#4F46E5',
-  Meetings: '#64748B',
-  Research: '#0284C7',
-  Documentation: '#16A34A',
+  Engineering: '#38BDF8',
+  Architecture: '#2DD4BF',
+  Debugging: '#FBBF24',
+  'Code Review': '#818CF8',
+  Meetings: '#94A3B8',
+  Research: '#22D3EE',
+  Documentation: '#34D399',
 };
 
 export const BLOCKER_STATUSES: { value: BlockerStatus; label: string; description: string }[] = [

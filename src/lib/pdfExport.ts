@@ -7,16 +7,18 @@ import {
   WORK_CATEGORIES,
 } from './validation.ts';
 
-export interface WeeklyReportPayload {
+export interface ReportExportPayload {
+  mode: 'daily' | 'weekly';
   authorName: string;
   authorEmail: string;
-  weekStart: string;
-  weekEnd: string;
+  rangeStart: string;
+  rangeEnd: string;
+  projectLabel?: string;
   updates: DailyUpdate[];
   timeEntries: TimeEntry[];
 }
 
-export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
+export function exportTechnicalReportPDF(payload: ReportExportPayload): string {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'pt',
@@ -56,18 +58,26 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
     }
   };
 
+  const headingTitle =
+    payload.mode === 'daily' ? 'Daily Technical Update Report' : 'Weekly Technical Update Report';
+  const dateSubtitle =
+    payload.mode === 'daily'
+      ? formatDisplayDate(payload.rangeStart)
+      : `${formatShortDate(payload.rangeStart)} – ${formatDisplayDate(payload.rangeEnd)}`;
+  const projectSuffix = payload.projectLabel ? `  ·  Project: ${payload.projectLabel}` : '';
+
   // Header
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
+  doc.setFontSize(19);
   doc.setTextColor(15, 23, 42);
-  doc.text('Weekly Technical Update Report', marginX, cursorY);
+  doc.text(headingTitle, marginX, cursorY);
   cursorY += 20;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10);
   doc.setTextColor(71, 85, 105);
   doc.text(
-    `${formatShortDate(payload.weekStart)} – ${formatDisplayDate(payload.weekEnd)}  ·  ${payload.authorName} (${payload.authorEmail})`,
+    `${dateSubtitle}  ·  ${payload.authorName} (${payload.authorEmail})${projectSuffix}`,
     marginX,
     cursorY,
   );
@@ -88,7 +98,15 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
   const cardWidth = (contentWidth - 24) / 3;
   const summaryStats = [
     { label: 'TOTAL TIME LOGGED', value: formatDurationMinutes(totalMinutes) },
-    { label: 'DAYS REPORTED', value: `${sortedUpdates.length} update${sortedUpdates.length === 1 ? '' : 's'}` },
+    {
+      label: payload.mode === 'daily' ? 'UPDATE STATUS' : 'DAYS REPORTED',
+      value:
+        payload.mode === 'daily'
+          ? sortedUpdates.length > 0
+            ? 'Submitted'
+            : 'No entry'
+          : `${sortedUpdates.length} update${sortedUpdates.length === 1 ? '' : 's'}`,
+    },
     { label: 'ACTIVE BLOCKERS', value: `${blockerCount} flagged` },
   ];
 
@@ -109,6 +127,41 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
     doc.text(stat.value, x + 12, cursorY + 35);
   });
   cursorY += 68;
+
+  // Project Breakdown (if tagged entries exist)
+  const minutesByProject = new Map<string, number>();
+  for (const entry of payload.timeEntries) {
+    const proj = (entry.projectName || '').trim() || 'Untagged';
+    minutesByProject.set(proj, (minutesByProject.get(proj) || 0) + entry.durationMinutes);
+  }
+  const activeProjects = Array.from(minutesByProject.entries()).sort((a, b) => b[1] - a[1]);
+
+  if (activeProjects.length > 0 && !(activeProjects.length === 1 && activeProjects[0][0] === 'Untagged')) {
+    ensureSpace(40 + activeProjects.length * 18);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Time Allocation by Project / Repository', marginX, cursorY);
+    cursorY += 16;
+
+    for (const [project, mins] of activeProjects) {
+      const pct = totalMinutes > 0 ? Math.round((mins / totalMinutes) * 100) : 0;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text(project, marginX, cursorY);
+      doc.text(`${formatDurationMinutes(mins)} (${pct}%)`, pageWidth - marginX, cursorY, {
+        align: 'right',
+      });
+      cursorY += 6;
+      doc.setFillColor(241, 245, 249);
+      doc.rect(marginX, cursorY, contentWidth, 4, 'F');
+      doc.setFillColor(15, 23, 42);
+      doc.rect(marginX, cursorY, Math.max(4, (contentWidth * pct) / 100), 4, 'F');
+      cursorY += 14;
+    }
+    cursorY += 10;
+  }
 
   // Time Allocation by Category
   const minutesByCategory = new Map<WorkCategory, number>();
@@ -155,11 +208,17 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(15, 23, 42);
-  doc.text('Daily Technical Updates', marginX, cursorY);
+  doc.text('Technical Updates', marginX, cursorY);
   cursorY += 18;
 
   if (sortedUpdates.length === 0) {
-    writeWrappedText('No daily technical updates were recorded during this week.', marginX, contentWidth, 14, [100, 116, 139]);
+    writeWrappedText(
+      'No daily technical updates were recorded for this period.',
+      marginX,
+      contentWidth,
+      14,
+      [100, 116, 139],
+    );
   } else {
     for (const update of sortedUpdates) {
       const dayMinutes = payload.timeEntries
@@ -174,11 +233,12 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
       doc.setTextColor(15, 23, 42);
       doc.text(formatDisplayDate(update.date), marginX + 8, cursorY + 3);
 
+      const projText = update.projectName?.trim() ? `${update.projectName.trim()}  ·  ` : '';
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(71, 85, 105);
       doc.text(
-        `${update.focusArea}  ·  ${formatDurationMinutes(dayMinutes)} logged`,
+        `${projText}${update.focusArea}  ·  ${formatDurationMinutes(dayMinutes)} logged`,
         pageWidth - marginX - 8,
         cursorY + 3,
         { align: 'right' },
@@ -233,8 +293,10 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
       doc.text(entry.date, marginX, cursorY);
 
       doc.setTextColor(15, 23, 42);
-      const taskLabel = entry.task.length > 56 ? `${entry.task.slice(0, 53)}...` : entry.task;
-      doc.text(taskLabel, marginX + 70, cursorY);
+      const projPrefix = entry.projectName?.trim() ? `[${entry.projectName.trim()}] ` : '';
+      const rawTask = `${projPrefix}${entry.task}`;
+      const taskLabel = rawTask.length > 54 ? `${rawTask.slice(0, 51)}...` : rawTask;
+      doc.text(taskLabel, marginX + 68, cursorY);
 
       doc.setTextColor(71, 85, 105);
       doc.text(entry.category, pageWidth - marginX - 75, cursorY, { align: 'right' });
@@ -255,12 +317,18 @@ export function exportWeeklyReportPDF(payload: WeeklyReportPayload): string {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Daybook Weekly Report  ·  Page ${p} of ${totalPages}`, pageWidth / 2, pageHeight - 24, {
-      align: 'center',
-    });
+    doc.text(
+      `AstroDaylogBook  ·  Page ${p} of ${totalPages}`,
+      pageWidth / 2,
+      pageHeight - 24,
+      { align: 'center' },
+    );
   }
 
-  const fileName = `Technical_Update_${payload.weekStart}_to_${payload.weekEnd}.pdf`;
+  const fileName =
+    payload.mode === 'daily'
+      ? `AstroDaylogBook_Daily_${payload.rangeStart}.pdf`
+      : `AstroDaylogBook_Weekly_${payload.rangeStart}_to_${payload.rangeEnd}.pdf`;
   doc.save(fileName);
   return fileName;
 }

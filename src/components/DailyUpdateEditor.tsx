@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ListPlus,
+  Mail,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -25,8 +26,10 @@ interface DailyUpdateEditorProps {
   onChangeDate: (date: string) => void;
   existingUpdate: DailyUpdate | undefined;
   previousUpdateWithPlan: DailyUpdate | undefined;
+  knownProjects: string[];
   onSave: (draft: DailyUpdateDraft, existsAlready: boolean) => Promise<void>;
   onDelete: (updateId: string) => void | Promise<void>;
+  onOpenDailyReport: (date: string) => void;
 }
 
 const EMPTY_DRAFT = (date: string): DailyUpdateDraft => ({
@@ -38,6 +41,7 @@ const EMPTY_DRAFT = (date: string): DailyUpdateDraft => ({
   suggestionsOrDiscoveries: '',
   planForTomorrow: '',
   focusArea: 'Engineering',
+  projectName: '',
 });
 
 export function DailyUpdateEditor({
@@ -45,8 +49,10 @@ export function DailyUpdateEditor({
   onChangeDate,
   existingUpdate,
   previousUpdateWithPlan,
+  knownProjects,
   onSave,
   onDelete,
+  onOpenDailyReport,
 }: DailyUpdateEditorProps) {
   const [draft, setDraft] = useState<DailyUpdateDraft>(() =>
     existingUpdate
@@ -59,6 +65,7 @@ export function DailyUpdateEditor({
           suggestionsOrDiscoveries: existingUpdate.suggestionsOrDiscoveries,
           planForTomorrow: existingUpdate.planForTomorrow,
           focusArea: existingUpdate.focusArea,
+          projectName: existingUpdate.projectName || '',
         }
       : EMPTY_DRAFT(selectedDate),
   );
@@ -77,6 +84,7 @@ export function DailyUpdateEditor({
         suggestionsOrDiscoveries: existingUpdate.suggestionsOrDiscoveries,
         planForTomorrow: existingUpdate.planForTomorrow,
         focusArea: existingUpdate.focusArea,
+        projectName: existingUpdate.projectName || '',
       });
     } else {
       setDraft(EMPTY_DRAFT(selectedDate));
@@ -92,13 +100,15 @@ export function DailyUpdateEditor({
       draft.blockerStatus !== existingUpdate.blockerStatus ||
       draft.suggestionsOrDiscoveries !== existingUpdate.suggestionsOrDiscoveries ||
       draft.planForTomorrow !== existingUpdate.planForTomorrow ||
-      draft.focusArea !== existingUpdate.focusArea
+      draft.focusArea !== existingUpdate.focusArea ||
+      draft.projectName !== (existingUpdate.projectName || '')
     : Boolean(
         draft.completedToday.trim() ||
           draft.currentlyWorkingOn.trim() ||
           draft.issuesOrBlockers.trim() ||
           draft.suggestionsOrDiscoveries.trim() ||
-          draft.planForTomorrow.trim(),
+          draft.planForTomorrow.trim() ||
+          draft.projectName.trim(),
       );
 
   const handleFieldChange = <K extends keyof DailyUpdateDraft>(
@@ -158,54 +168,54 @@ export function DailyUpdateEditor({
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-white border border-slate-200 rounded-xl p-6 space-y-6"
+      className="bg-[#0D1322]/95 border border-slate-800 rounded-xl p-6 space-y-6"
     >
       {/* Header & Date Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800/80">
         <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
+          <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
             <span>Daily Technical Update</span>
             <span aria-hidden="true">·</span>
             <span>{existingUpdate ? 'Saved entry' : 'New entry'}</span>
             {isDirty && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-700 font-medium">Unsaved changes</span>
+                <span className="text-amber-400 font-medium">Unsaved changes</span>
               </>
             )}
           </div>
-          <h2 className="text-xl font-semibold text-slate-900 tracking-tight">
+          <h2 className="text-xl font-semibold text-slate-50 tracking-tight">
             {formatDisplayDate(selectedDate)}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-50 p-0.5">
+          <div className="inline-flex items-center border border-slate-700/80 rounded-lg bg-[#121A2E] p-0.5">
             <button
               type="button"
               onClick={() => onChangeDate(addDaysISO(selectedDate, -1))}
-              className="p-2 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer"
+              className="p-2 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
               title="Previous day"
               aria-label="Previous day"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <label className="relative flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-700 cursor-pointer">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
+            <label className="relative flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-300 cursor-pointer">
+              <Calendar className="w-3.5 h-3.5 text-sky-400" />
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => {
                   if (e.target.value) onChangeDate(e.target.value);
                 }}
-                className="bg-transparent text-xs font-mono text-slate-800 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-mono text-slate-100 focus:outline-none cursor-pointer"
                 aria-label="Update date"
               />
             </label>
             <button
               type="button"
               onClick={() => onChangeDate(addDaysISO(selectedDate, 1))}
-              className="p-2 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors cursor-pointer"
+              className="p-2 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
               title="Next day"
               aria-label="Next day"
             >
@@ -217,20 +227,53 @@ export function DailyUpdateEditor({
             <button
               type="button"
               onClick={() => onChangeDate(todayISO)}
-              className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2 text-xs font-medium text-slate-200 bg-[#121A2E] border border-slate-700 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Jump to Today
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => onOpenDailyReport(selectedDate)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-200 bg-[#121A2E] border border-slate-700 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Mail className="w-3.5 h-3.5 text-sky-400" />
+            Send Daily Report
+          </button>
         </div>
       </div>
 
-      {/* Focus Area & Blocker Status Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Project Tag, Focus Area & Blocker Status Row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label
+            htmlFor="update-project-input"
+            className="block text-xs font-medium text-slate-400 mb-1.5"
+          >
+            Project / Repository
+          </label>
+          <input
+            id="update-project-input"
+            type="text"
+            list="astro-known-projects"
+            maxLength={VALIDATION_LIMITS.PROJECT_NAME_MAX}
+            value={draft.projectName}
+            onChange={(e) => handleFieldChange('projectName', e.target.value)}
+            placeholder="e.g. astro-api, web-client"
+            className="w-full px-3 py-2 text-sm font-mono bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
+          />
+          <datalist id="astro-known-projects">
+            {knownProjects.map((proj) => (
+              <option key={proj} value={proj} />
+            ))}
+          </datalist>
+        </div>
+
         <div>
           <label
             htmlFor="focus-area-select"
-            className="block text-xs font-medium text-slate-600 mb-1.5"
+            className="block text-xs font-medium text-slate-400 mb-1.5"
           >
             Primary Focus Area
           </label>
@@ -238,7 +281,7 @@ export function DailyUpdateEditor({
             id="focus-area-select"
             value={draft.focusArea}
             onChange={(e) => handleFieldChange('focusArea', e.target.value as WorkCategory)}
-            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+            className="w-full px-3 py-2 text-sm bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
           >
             {WORK_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
@@ -251,7 +294,7 @@ export function DailyUpdateEditor({
         <div>
           <label
             htmlFor="blocker-status-select"
-            className="block text-xs font-medium text-slate-600 mb-1.5"
+            className="block text-xs font-medium text-slate-400 mb-1.5"
           >
             Blocker State
           </label>
@@ -259,7 +302,7 @@ export function DailyUpdateEditor({
             id="blocker-status-select"
             value={draft.blockerStatus}
             onChange={(e) => handleFieldChange('blockerStatus', e.target.value as BlockerStatus)}
-            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+            className="w-full px-3 py-2 text-sm bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400"
           >
             {BLOCKER_STATUSES.map((status) => (
               <option key={status.value} value={status.value}>
@@ -273,19 +316,19 @@ export function DailyUpdateEditor({
       {/* 1. Completed today */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <label htmlFor="completed-today" className="text-sm font-medium text-slate-900">
+          <label htmlFor="completed-today" className="text-sm font-medium text-slate-100">
             Completed today
           </label>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => appendBullet('completedToday')}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               <ListPlus className="w-3.5 h-3.5" />
               Add bullet
             </button>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               {draft.completedToday.length}/{VALIDATION_LIMITS.TEXT_FIELD_MAX}
             </span>
           </div>
@@ -297,14 +340,14 @@ export function DailyUpdateEditor({
           value={draft.completedToday}
           onChange={(e) => handleFieldChange('completedToday', e.target.value)}
           placeholder="- Shipped webhook signature verification&#10;- Resolved unit test race condition in queue worker"
-          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-slate-50/50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-y"
+          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400 resize-y"
         />
       </div>
 
       {/* 2. Currently working on */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <label htmlFor="currently-working-on" className="text-sm font-medium text-slate-900">
+          <label htmlFor="currently-working-on" className="text-sm font-medium text-slate-100">
             Currently working on
           </label>
           <div className="flex items-center gap-3">
@@ -312,7 +355,7 @@ export function DailyUpdateEditor({
               <button
                 type="button"
                 onClick={handlePullYesterdayPlan}
-                className="inline-flex items-center gap-1 text-xs text-blue-700 hover:text-blue-800 font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300 font-medium transition-colors cursor-pointer"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5" />
                 Pull plan from {previousUpdateWithPlan.date}
@@ -321,12 +364,12 @@ export function DailyUpdateEditor({
             <button
               type="button"
               onClick={() => appendBullet('currentlyWorkingOn')}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               <ListPlus className="w-3.5 h-3.5" />
               Add bullet
             </button>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               {draft.currentlyWorkingOn.length}/{VALIDATION_LIMITS.TEXT_FIELD_MAX}
             </span>
           </div>
@@ -338,26 +381,26 @@ export function DailyUpdateEditor({
           value={draft.currentlyWorkingOn}
           onChange={(e) => handleFieldChange('currentlyWorkingOn', e.target.value)}
           placeholder="- Implementing incremental cache invalidation across edge nodes"
-          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-slate-50/50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-y"
+          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400 resize-y"
         />
       </div>
 
       {/* 3. Issues or blockers */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <label htmlFor="issues-or-blockers" className="text-sm font-medium text-slate-900">
+          <label htmlFor="issues-or-blockers" className="text-sm font-medium text-slate-100">
             Issues or blockers
           </label>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => appendBullet('issuesOrBlockers')}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               <ListPlus className="w-3.5 h-3.5" />
               Add bullet
             </button>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               {draft.issuesOrBlockers.length}/{VALIDATION_LIMITS.TEXT_FIELD_MAX}
             </span>
           </div>
@@ -382,7 +425,7 @@ export function DailyUpdateEditor({
             setSavedNotice(null);
           }}
           placeholder="None currently, or describe dependency / staging environment issues..."
-          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-slate-50/50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-y"
+          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400 resize-y"
         />
       </div>
 
@@ -391,7 +434,7 @@ export function DailyUpdateEditor({
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <label
             htmlFor="suggestions-or-discoveries"
-            className="text-sm font-medium text-slate-900"
+            className="text-sm font-medium text-slate-100"
           >
             Suggestions or discoveries
           </label>
@@ -399,12 +442,12 @@ export function DailyUpdateEditor({
             <button
               type="button"
               onClick={() => appendBullet('suggestionsOrDiscoveries')}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               <ListPlus className="w-3.5 h-3.5" />
               Add bullet
             </button>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               {draft.suggestionsOrDiscoveries.length}/{VALIDATION_LIMITS.TEXT_FIELD_MAX}
             </span>
           </div>
@@ -416,26 +459,26 @@ export function DailyUpdateEditor({
           value={draft.suggestionsOrDiscoveries}
           onChange={(e) => handleFieldChange('suggestionsOrDiscoveries', e.target.value)}
           placeholder="- Switching batch reads to single-field queries cut p95 latency by 38%..."
-          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-slate-50/50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-y"
+          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400 resize-y"
         />
       </div>
 
       {/* 5. Plan for tomorrow */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <label htmlFor="plan-for-tomorrow" className="text-sm font-medium text-slate-900">
+          <label htmlFor="plan-for-tomorrow" className="text-sm font-medium text-slate-100">
             Plan for tomorrow
           </label>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => appendBullet('planForTomorrow')}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               <ListPlus className="w-3.5 h-3.5" />
               Add bullet
             </button>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               {draft.planForTomorrow.length}/{VALIDATION_LIMITS.TEXT_FIELD_MAX}
             </span>
           </div>
@@ -447,33 +490,33 @@ export function DailyUpdateEditor({
           value={draft.planForTomorrow}
           onChange={(e) => handleFieldChange('planForTomorrow', e.target.value)}
           placeholder="- Pair on database migration dry-run&#10;- Open PR for telemetry endpoint"
-          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-slate-50/50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-y"
+          className="w-full px-3.5 py-2.5 text-sm leading-relaxed bg-[#121A2E] border border-slate-700/90 rounded-lg text-slate-100 placeholder:text-slate-500 focus:bg-[#141F36] focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400 resize-y"
         />
       </div>
 
       {errorMsg && (
-        <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="flex items-center gap-2 text-sm text-rose-200 bg-rose-950/50 border border-rose-800/70 rounded-lg px-3.5 py-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Action Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800/80">
         <div className="flex items-center gap-3">
           {existingUpdate && (
             <button
               type="button"
               onClick={() => onDelete(existingUpdate.id)}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-300 bg-[#121A2E] border border-rose-800/60 rounded-lg hover:bg-rose-950/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Delete Entry
             </button>
           )}
           {savedNotice && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
               <Check className="w-3.5 h-3.5" />
               {savedNotice}
             </span>
@@ -483,7 +526,7 @@ export function DailyUpdateEditor({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-slate-950 bg-sky-400 rounded-lg hover:bg-sky-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
         >
           <Save className="w-4 h-4" />
           {saving ? 'Saving...' : existingUpdate ? 'Update Entry' : 'Save Daily Update'}

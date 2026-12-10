@@ -99,6 +99,11 @@
           "enum": ["Engineering", "Architecture", "Debugging", "Code Review", "Meetings", "Research", "Documentation"],
           "description": "Primary technical focus area for the day."
         },
+        "projectName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional repository or project name tag."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -153,6 +158,11 @@
           "type": "string",
           "enum": ["Engineering", "Architecture", "Debugging", "Code Review", "Meetings", "Research", "Documentation"],
           "description": "Work category."
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional repository or project name tag."
         },
         "durationMinutes": {
           "type": "integer",
