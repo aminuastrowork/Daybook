@@ -1,0 +1,6 @@
+{
+  "name": "Daybook",
+  "description": "Daily technical update journal, focus time tracker, progress analytics, and weekly PDF & Google Docs reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

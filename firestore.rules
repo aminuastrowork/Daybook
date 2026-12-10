@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDate(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidCategory(c) {
+      return c is string && c in [
+        'Engineering',
+        'Architecture',
+        'Debugging',
+        'Code Review',
+        'Meetings',
+        'Research',
+        'Documentation'
+      ];
+    }
+
+    function isValidBlockerStatus(s) {
+      return s is string && s in ['none', 'monitoring', 'blocked', 'resolved'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'dailyTargetHours',
+          'weeklyTargetHours',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'dailyTargetHours',
+          'weeklyTargetHours',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (data.dailyTargetHours is int || data.dailyTargetHours is float)
+        && data.dailyTargetHours >= 1 && data.dailyTargetHours <= 16
+        && (data.weeklyTargetHours is int || data.weeklyTargetHours is float)
+        && data.weeklyTargetHours >= 1 && data.weeklyTargetHours <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyUpdate(data) {
+      return data.keys().hasAll([
+          'userId',
+          'date',
+          'completedToday',
+          'currentlyWorkingOn',
+          'issuesOrBlockers',
+          'blockerStatus',
+          'suggestionsOrDiscoveries',
+          'planForTomorrow',
+          'focusArea',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'date',
+          'completedToday',
+          'currentlyWorkingOn',
+          'issuesOrBlockers',
+          'blockerStatus',
+          'suggestionsOrDiscoveries',
+          'planForTomorrow',
+          'focusArea',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidDate(data.date)
+        && data.completedToday is string && data.completedToday.size() <= 5000
+        && data.currentlyWorkingOn is string && data.currentlyWorkingOn.size() <= 5000
+        && data.issuesOrBlockers is string && data.issuesOrBlockers.size() <= 5000
+        && isValidBlockerStatus(data.blockerStatus)
+        && data.suggestionsOrDiscoveries is string && data.suggestionsOrDiscoveries.size() <= 5000
+        && data.planForTomorrow is string && data.planForTomorrow.size() <= 5000
+        && isValidCategory(data.focusArea)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimeEntry(data) {
+      return data.keys().hasAll([
+          'userId',
+          'date',
+          'task',
+          'category',
+          'durationMinutes',
+          'startedAt',
+          'endedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'date',
+          'task',
+          'category',
+          'durationMinutes',
+          'startedAt',
+          'endedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidDate(data.date)
+        && data.task is string && data.task.size() >= 1 && data.task.size() <= 200
+        && isValidCategory(data.category)
+        && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1440
+        && data.startedAt is string && data.startedAt.size() <= 40
+        && data.endedAt is string && data.endedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExportedReport(data) {
+      return data.keys().hasAll([
+          'userId',
+          'weekStart',
+          'weekEnd',
+          'title',
+          'documentId',
+          'documentUrl',
+          'totalHours',
+          'entryCount',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'weekStart',
+          'weekEnd',
+          'title',
+          'documentId',
+          'documentUrl',
+          'totalHours',
+          'entryCount',
+          'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidDate(data.weekStart)
+        && isValidDate(data.weekEnd)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && isValidId(data.documentId)
+        && data.documentUrl is string
+        && data.documentUrl.size() >= 10 && data.documentUrl.size() <= 500
+        && data.documentUrl.matches('^https://docs\\.google\\.com/document/d/[a-zA-Z0-9_\\-]+.*$')
+        && (data.totalHours is int || data.totalHours is float)
+        && data.totalHours >= 0 && data.totalHours <= 168
+        && data.entryCount is int && data.entryCount >= 0 && data.entryCount <= 31
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'dailyTargetHours',
+          'weeklyTargetHours',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /dailyUpdates/{updateId} {
+      allow get: if isValidId(updateId)
+        && isVerifiedUser()
+        && resource != null
+        && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(updateId)
+        && isValidDailyUpdate(incoming())
+        && updateId == incoming().userId + '_' + incoming().date
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(updateId)
+        && isValidDailyUpdate(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().date == existing().date
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'completedToday',
+          'currentlyWorkingOn',
+          'issuesOrBlockers',
+          'blockerStatus',
+          'suggestionsOrDiscoveries',
+          'planForTomorrow',
+          'focusArea',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(updateId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid;
+    }
+
+    match /timeEntries/{entryId} {
+      allow get: if isValidId(entryId)
+        && isVerifiedUser()
+        && resource != null
+        && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidTimeEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidTimeEntry(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date',
+          'task',
+          'category',
+          'durationMinutes',
+          'startedAt',
+          'endedAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(entryId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid;
+    }
+
+    match /exportedReports/{reportId} {
+      allow get: if isValidId(reportId)
+        && isVerifiedUser()
+        && resource != null
+        && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidExportedReport(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reportId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid;
+    }
+  }
+}

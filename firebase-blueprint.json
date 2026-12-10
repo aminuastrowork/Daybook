@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user workspace preferences and daily/weekly hour targets.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User's display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "User's verified email address."
+        },
+        "dailyTargetHours": {
+          "type": "number",
+          "description": "Daily target focus hours (1 to 16)."
+        },
+        "weeklyTargetHours": {
+          "type": "number",
+          "description": "Weekly target focus hours (1 to 80)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "dailyTargetHours", "weeklyTargetHours", "createdAt", "updatedAt"]
+    },
+    "DailyUpdate": {
+      "title": "DailyUpdate",
+      "description": "Structured daily technical update log entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date YYYY-MM-DD."
+        },
+        "completedToday": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Work completed on this date."
+        },
+        "currentlyWorkingOn": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Active work in progress."
+        },
+        "issuesOrBlockers": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Technical issues or blockers encountered."
+        },
+        "blockerStatus": {
+          "type": "string",
+          "enum": ["none", "monitoring", "blocked", "resolved"],
+          "description": "Current status of reported blockers."
+        },
+        "suggestionsOrDiscoveries": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Suggestions, learnings, or architectural discoveries."
+        },
+        "planForTomorrow": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Planned tasks for the next workday."
+        },
+        "focusArea": {
+          "type": "string",
+          "enum": ["Engineering", "Architecture", "Debugging", "Code Review", "Meetings", "Research", "Documentation"],
+          "description": "Primary technical focus area for the day."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of entry creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "completedToday",
+        "currentlyWorkingOn",
+        "issuesOrBlockers",
+        "blockerStatus",
+        "suggestionsOrDiscoveries",
+        "planForTomorrow",
+        "focusArea",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimeEntry": {
+      "title": "TimeEntry",
+      "description": "Logged work or focus time session linked to a calendar date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date YYYY-MM-DD."
+        },
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Short task description."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Engineering", "Architecture", "Debugging", "Code Review", "Meetings", "Research", "Documentation"],
+          "description": "Work category."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Duration in minutes (1 to 1440)."
+        },
+        "startedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO start timestamp or empty string for manual entries."
+        },
+        "endedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO end timestamp or empty string for manual entries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": ["userId", "date", "task", "category", "durationMinutes", "startedAt", "endedAt", "createdAt", "updatedAt"]
+    },
+    "ExportedReport": {
+      "title": "ExportedReport",
+      "description": "Record of a weekly technical report exported to Google Docs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "weekStart": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Monday of the exported week YYYY-MM-DD."
+        },
+        "weekEnd": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Sunday of the exported week YYYY-MM-DD."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Report document title."
+        },
+        "documentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Google Docs document ID."
+        },
+        "documentUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://docs\\.google\\.com/document/d/[a-zA-Z0-9_\\-]+",
+          "description": "Direct URL to the Google Doc."
+        },
+        "totalHours": {
+          "type": "number",
+          "description": "Total hours summarized in the report."
+        },
+        "entryCount": {
+          "type": "integer",
+          "description": "Number of daily update entries included."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of export."
+        }
+      },
+      "required": ["userId", "weekStart", "weekEnd", "title", "documentId", "documentUrl", "totalHours", "entryCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and daily/weekly hour targets."
+    },
+    "/dailyUpdates/{updateId}": {
+      "schema": { "$ref": "#/entities/DailyUpdate" },
+      "description": "User-owned daily technical updates."
+    },
+    "/timeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TimeEntry" },
+      "description": "User-owned time tracking entries."
+    },
+    "/exportedReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ExportedReport" },
+      "description": "User-owned history of Google Docs weekly report exports."
+    }
+  }
+}
